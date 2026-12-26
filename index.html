@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>study-cards-cli</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #0c0c0c;
+      color: #d4d4d4;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    #terminal {
+      width: 100%;
+      height: 100%;
+      padding: 16px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      cursor: text;
+    }
+    #output {
+      white-space: pre-wrap;
+    }
+    #input-line {
+      display: none;
+      align-items: center;
+    }
+    #prompt {
+      white-space: pre-wrap;
+      color: #d4d4d4;
+    }
+    #stdin {
+      flex: 1;
+      min-width: 1ch;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #ffffff;
+      font: inherit;
+      padding: 0;
+      margin: 0;
+      caret-color: #d4d4d4;
+    }
+    .dim { color: #7a7a7a; }
+    .err { color: #f87171; }
+  </style>
+</head>
+<body>
+  <div id="terminal">
+    <div id="output"></div>
+    <div id="input-line">
+      <span id="prompt"></span><input id="stdin" type="text" autocomplete="off" spellcheck="false">
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.28.2/full/pyodide.js"></script>
+  <script>
+    const STORAGE_KEY = "study_cards_cli_json_v3";
+    const terminal = document.getElementById("terminal");
+    const output = document.getElementById("output");
+    const inputLine = document.getElementById("input-line");
+    const promptEl = document.getElementById("prompt");
+    const stdin = document.getElementById("stdin");
+
+    let pyodide = null;
+    const history = [];
+    let historyPos = 0;
+
+    function scrollBottom() {
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    function printText(text, className = "") {
+      if (className) {
+        const span = document.createElement("span");
+        span.className = className;
+        span.textContent = text;
+        output.appendChild(span);
+      } else {
+        output.appendChild(document.createTextNode(text));
+      }
+      scrollBottom();
+    }
+
+    function syncPrompt() {
+      promptEl.textContent = pyodide.runPython("app.get_prompt()");
+      inputLine.style.display = "flex";
+      stdin.focus();
+      scrollBottom();
+    }
+
+    function persistCards() {
+      try {
+        const jsonText = pyodide.FS.readFile("/app/data/cards.json", { encoding: "utf8" });
+        localStorage.setItem(STORAGE_KEY, jsonText);
+      } catch (_) {
+        // Ignore storage quota or private-mode restrictions.
+      }
+    }
+
+    function runCommand(raw) {
+      const shownPrompt = promptEl.textContent;
+      printText(`${shownPrompt}${raw}\n`);
+
+      if (raw.trim() && history[history.length - 1] !== raw) {
+        history.push(raw);
+      }
+      historyPos = history.length;
+
+      try {
+        pyodide.globals.set("_line", raw);
+        const res = pyodide.runPython(`
+_out, _quit = app.handle_line(_line)
+{"out": _out, "quit": _quit}
+        `).toJs({ dict_converter: Object.fromEntries });
+
+        if (res.out) printText(`${res.out}\n`);
+        if (res.quit) {
+          printText("(Browser session stays open - keep typing anytime.)\n", "dim");
+        }
+        persistCards();
+        syncPrompt();
+      } catch (err) {
+        printText(`Error: ${err.message || err}\n`, "err");
+        syncPrompt();
+      }
+    }
+
+    terminal.addEventListener("click", () => {
+      if (inputLine.style.display !== "none") {
+        stdin.focus();
+      }
+    });
+
+    stdin.addEventListener("keydown", (e) => {
+      if (!pyodide) return;
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const value = stdin.value;
+        stdin.value = "";
+        runCommand(value);
+      } else if (e.key === "ArrowUp" && historyPos > 0) {
+        e.preventDefault();
+        historyPos -= 1;
+        stdin.value = history[historyPos];
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (historyPos < history.length - 1) {
+          historyPos += 1;
+          stdin.value = history[historyPos];
+        } else {
+          historyPos = history.length;
+          stdin.value = "";
+        }
+      }
+    });
+
+    async function boot() {
+      printText("Loading Python runtime (Pyodide WebAssembly)...\n", "dim");
+      try {
+        const [pyInst, cardsSrc, mainSrc, sampleJson] = await Promise.all([
+          loadPyodide({
+            indexURL: "https://cdn.jsdelivr.net/pyodide/v0.28.2/full/",
+            fullStdLib: false,
+          }),
+          fetch("./cards.py").then((r) => { if (!r.ok) throw new Error("Failed to load cards.py"); return r.text(); }),
+          fetch("./main.py").then((r) => { if (!r.ok) throw new Error("Failed to load main.py"); return r.text(); }),
+          fetch("./sample_cards.json").then((r) => { if (!r.ok) throw new Error("Failed to load sample_cards.json"); return r.text(); }),
+        ]);
+
+        pyodide = pyInst;
+        pyodide.FS.mkdirTree("/app/data");
+        pyodide.FS.writeFile("/app/cards.py", cardsSrc);
+        pyodide.FS.writeFile("/app/main.py", mainSrc);
+        pyodide.FS.writeFile("/app/sample_cards.json", sampleJson);
+
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          pyodide.FS.writeFile("/app/data/cards.json", saved);
+        }
+
+        pyodide.runPython(`
+import sys
+sys.path.insert(0, "/app")
+from main import FlashcardApp
+app = FlashcardApp()
+        `);
+
+        output.innerHTML = "";
+        printText("$ python main.py\n", "dim");
+        printText("study-cards-cli - Spaced Repetition Flashcards (JSON)\n");
+        printText("Type 'help' for commands, 'review' to start studying, or 'quit' to exit.\n\n");
+        persistCards();
+        syncPrompt();
+      } catch (err) {
+        printText(`Failed to start: ${err.message || err}\n`, "err");
+        printText("Open via HTTP (GitHub Pages or `python -m http.server`), not file://\n", "dim");
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>

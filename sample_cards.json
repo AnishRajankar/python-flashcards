@@ -1,0 +1,82 @@
+[
+  {
+    "id": 1,
+    "subject": "Python",
+    "question": "What is the difference between a list and a tuple?",
+    "answer": "A list is mutable (you can add, remove, or change items), while a tuple is immutable and uses less memory.",
+    "box": 1,
+    "next_review": "DAY-0",
+    "reviews": 2,
+    "correct": 1
+  },
+  {
+    "id": 2,
+    "subject": "Python",
+    "question": "Why use json.dump() with indent=2?",
+    "answer": "It formats the JSON file with line breaks and spaces so humans can read and debug it easily.",
+    "box": 2,
+    "next_review": "DAY-0",
+    "reviews": 3,
+    "correct": 2
+  },
+  {
+    "id": 3,
+    "subject": "DSA",
+    "question": "What is the time complexity of binary search on a sorted array?",
+    "answer": "O(log n), because each step cuts the remaining search range in half.",
+    "box": 1,
+    "next_review": "DAY-0",
+    "reviews": 1,
+    "correct": 0
+  },
+  {
+    "id": 4,
+    "subject": "DSA",
+    "question": "Which data structure follows LIFO order?",
+    "answer": "A Stack (Last In, First Out) - like function calls on the call stack.",
+    "box": 3,
+    "next_review": "DAY-0",
+    "reviews": 4,
+    "correct": 3
+  },
+  {
+    "id": 5,
+    "subject": "OS",
+    "question": "What is the difference between a process and a thread?",
+    "answer": "A process has its own separate memory space; threads inside the same process share memory.",
+    "box": 1,
+    "next_review": "DAY-0",
+    "reviews": 0,
+    "correct": 0
+  },
+  {
+    "id": 6,
+    "subject": "Web",
+    "question": "What HTTP status code means 'Not Found'?",
+    "answer": "404 Not Found.",
+    "box": 4,
+    "next_review": "DAY+5",
+    "reviews": 5,
+    "correct": 5
+  },
+  {
+    "id": 7,
+    "subject": "DSA",
+    "question": "What is the average time complexity of a hash table lookup?",
+    "answer": "O(1) on average, and O(n) in the worst case with many collisions.",
+    "box": 2,
+    "next_review": "DAY-0",
+    "reviews": 2,
+    "correct": 2
+  },
+  {
+    "id": 8,
+    "subject": "Git",
+    "question": "What does 'git status' show you?",
+    "answer": "Which branch you are on, and which files are staged, modified, or untracked.",
+    "box": 3,
+    "next_review": "DAY+3",
+    "reviews": 3,
+    "correct": 3
+  }
+]
